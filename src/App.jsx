@@ -6,6 +6,7 @@ import { useMyProfile } from './hooks/useProfile'
 import ErrorBoundary from './components/ErrorBoundary'
 import Layout from './components/Layout'
 import Auth from './pages/Auth'
+import ResetPassword from './pages/ResetPassword'
 import Feed from './pages/Feed'
 import NotFound from './pages/NotFound'
 
@@ -32,10 +33,16 @@ function PageSkeleton() {
 }
 
 function Protected({ children }) {
-  const { session, user } = useAuth()
+  const { session, user, isRecovery } = useAuth()
   const { data: myProfile } = useMyProfile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+
+  useEffect(() => {
+    if (isRecovery && pathname !== '/reset-password') {
+      navigate('/reset-password', { replace: true })
+    }
+  }, [isRecovery, pathname])
 
   useEffect(() => {
     if (!user || !myProfile) return
@@ -61,6 +68,7 @@ export default function App() {
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/login" element={<Auth />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/" element={<Protected><Layout><Feed /></Layout></Protected>} />
             <Route path="/u/:username" element={<Protected><Layout><Profile /></Layout></Protected>} />
             <Route path="/u/:username/followers" element={<Protected><Layout><FollowList type="followers" /></Layout></Protected>} />

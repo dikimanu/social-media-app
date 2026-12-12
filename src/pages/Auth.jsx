@@ -45,10 +45,10 @@ export default function Auth() {
   }
   async function reset() {
     if (!f.email) return toast.error('Enter your email first')
-    const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: window.location.origin })
+    const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: `${window.location.origin}/reset-password` })
     error ? toast.error(error.message) : toast.success('Password reset email sent')
   }
-  const google = () => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
+  const google = () => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/` } })
   return (
     <main className="mx-auto mt-16 max-w-sm px-4">
       <h1 className="text-5xl font-extrabold tracking-tight">Ping<span className="text-ping">Up</span></h1>

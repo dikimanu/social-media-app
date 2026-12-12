@@ -1,0 +1,2 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+@layer components{.btn{@apply rounded-full bg-ping px-5 py-2 font-semibold text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2}.input{@apply w-full rounded-xl border border-ink/15 bg-transparent px-4 py-2.5 dark:border-paper/20}}

@@ -1,0 +1,219 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Heart, Bookmark, Trash2, Link as LinkIcon, MessageCircle, Pencil, MoreHorizontal, Ban, Flag } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import dayjs from 'dayjs'
+import relativeTime from 'dayjs/plugin/relativeTime'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+import { useBlockUser } from '../hooks/useModeration'
+import ReportModal from './ReportModal'
+
+dayjs.extend(relativeTime)
+
+const tags = (t) =>
+  t.split(/(#\w+)/g).map((p, i) =>
+    p.startsWith('#') ? (
+      <span key={i} className="font-semibold text-ping">
+        {p}
+      </span>
+    ) : (
+      p
+    )
+  )
+
+export default function PostCard({ post }) {
+  const { user } = useAuth()
+  const qc = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(post.content || '')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const blockUser = useBlockUser()
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['feed'] })
+    qc.invalidateQueries({ queryKey: ['profile-posts'] })
+    qc.invalidateQueries({ queryKey: ['saved-posts'] })
+    qc.invalidateQueries({ queryKey: ['post', post.id] })
+  }
+
+  const toggle = (table, on) => async () => {
+    const { error } = on
+      ? await supabase.from(table).delete().match({ user_id: user.id, post_id: post.id })
+      : await supabase.from(table).insert({ user_id: user.id, post_id: post.id })
+    if (error) throw error
+  }
+
+  const like = useMutation({ mutationFn: toggle('likes', post.liked), onSuccess: refresh, onError: (e) => toast.error(e.message) })
+  const save = useMutation({ mutationFn: toggle('bookmarks', post.saved), onSuccess: refresh, onError: (e) => toast.error(e.message) })
+
+  const edit = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('posts')
+        .update({ content: draft.trim(), updated_at: new Date().toISOString() })
+        .eq('id', post.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      setEditing(false)
+      toast.success('Post updated')
+      refresh()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+
+  const del = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('posts').delete().eq('id', post.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Post deleted')
+      refresh()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+
+  const isEdited =
+    post.updated_at &&
+    post.created_at &&
+    new Date(post.updated_at).getTime() - new Date(post.created_at).getTime() > 2000
+
+  const username = post.author?.username || post.username
+  const fullName = post.author?.full_name || post.full_name
+
+  return (
+    <article className="border-b border-ink/10 px-4 py-4 dark:border-paper/15">
+      <div className="flex items-baseline gap-2">
+        <Link to={`/u/${username}`} className="font-bold hover:underline">
+          {fullName || `@${username}`}
+        </Link>
+        <span className="text-sm opacity-60">
+          @{username} · {dayjs(post.created_at).fromNow()}
+          {isEdited && ' · edited'}
+        </span>
+      </div>
+
+      {editing ? (
+        <div className="mt-2 space-y-2">
+          <textarea
+            className="input"
+            rows={3}
+            maxLength={2000}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(false)
+                setDraft(post.content || '')
+              }}
+              className="rounded-full px-4 py-1.5 text-sm font-medium hover:bg-ink/5 dark:hover:bg-paper/10"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn text-sm"
+              disabled={edit.isPending || (!draft.trim() && !post.image_urls?.length)}
+              onClick={() => edit.mutate()}
+            >
+              {edit.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        post.content && <p className="mt-1 whitespace-pre-wrap break-words">{tags(post.content)}</p>
+      )}
+
+      {post.image_urls?.length > 0 && (
+        <div className={`mt-2 grid gap-1 overflow-hidden rounded-2xl ${post.image_urls.length > 1 ? 'grid-cols-2' : ''}`}>
+          {post.image_urls.map((u) => (
+            <img key={u} src={u} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center gap-6 text-sm">
+        <button
+          aria-label={post.liked ? 'Unlike' : 'Like'}
+          onClick={() => like.mutate()}
+          className={`flex items-center gap-1 ${post.liked ? 'text-ping' : ''}`}
+        >
+          <Heart size={18} fill={post.liked ? 'currentColor' : 'none'} />
+          {post.like_count ?? 0}
+        </button>
+
+        <Link to={`/post/${post.id}`} aria-label="Comments" className="flex items-center gap-1 hover:text-ping">
+          <MessageCircle size={18} />
+          {post.comment_count ?? 0}
+        </Link>
+
+        <button aria-label="Save" onClick={() => save.mutate()} className={post.saved ? 'text-ping' : ''}>
+          <Bookmark size={18} fill={post.saved ? 'currentColor' : 'none'} />
+        </button>
+
+        <button
+          aria-label="Copy link"
+          onClick={() => {
+            navigator.clipboard.writeText(`${location.origin}/post/${post.id}`)
+            toast.success('Link copied')
+          }}
+        >
+          <LinkIcon size={18} />
+        </button>
+
+        {post.user_id === user.id ? (
+          <div className="ml-auto flex items-center gap-3">
+            <button
+              aria-label="Edit post"
+              onClick={() => {
+                setDraft(post.content || '')
+                setEditing((v) => !v)
+              }}
+            >
+              <Pencil size={17} />
+            </button>
+            <button aria-label="Delete" onClick={() => confirm('Delete this post?') && del.mutate()}>
+              <Trash2 size={18} />
+            </button>
+          </div>
+        ) : (
+          <div className="relative ml-auto">
+            <button aria-label="More options" onClick={() => setMenuOpen((v) => !v)}>
+              <MoreHorizontal size={18} />
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 z-10 mt-1 w-40 rounded-xl border border-ink/10 bg-paper p-1 shadow-lg dark:border-paper/15 dark:bg-ink">
+                <button
+                  onClick={() => {
+                    setMenuOpen(false)
+                    if (confirm(`Block @${username}?`)) blockUser.mutate(post.user_id)
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-ink/5 dark:hover:bg-paper/10"
+                >
+                  <Ban size={14} /> Block @{username}
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setReporting(true)
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-ink/5 dark:hover:bg-paper/10"
+                >
+                  <Flag size={14} /> Report post
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {reporting && <ReportModal targetUserId={post.user_id} postId={post.id} onClose={() => setReporting(false)} />}
+    </article>
+  )
+}

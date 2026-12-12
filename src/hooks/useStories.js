@@ -11,24 +11,36 @@ export function useStories() {
     queryKey: ['stories', user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data: follows } = await supabase
+      const { data: follows, error: fErr } = await supabase
         .from('follows')
         .select('following_id')
         .eq('follower_id', user.id)
+      if (fErr) throw fErr
 
       const allowedIds = [user.id, ...(follows ?? []).map((f) => f.following_id)]
-      const { data, error } = await supabase
+      const { data: stories, error } = await supabase
         .from('stories')
-        .select('*, profiles(id, username, full_name, avatar_url)')
+        .select('*')
         .in('user_id', allowedIds)
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: true })
 
       if (error) throw error
+      if (!stories?.length) return []
+
+      const userIds = [...new Set(stories.map((s) => s.user_id))]
+      const { data: profiles, error: pErr } = await supabase
+        .from('profiles')
+        .select('id, username, full_name, avatar_url')
+        .in('id', userIds)
+      if (pErr) throw pErr
+
+      const profileMap = {}
+      for (const p of profiles ?? []) profileMap[p.id] = p
 
       const groups = new Map()
-      for (const s of data ?? []) {
-        const p = s.profiles
+      for (const s of stories) {
+        const p = profileMap[s.user_id]
         if (!p) continue
         if (!groups.has(p.id)) {
           groups.set(p.id, {
@@ -138,12 +150,21 @@ export function useStoryViewers(storyId, enabled) {
     queryKey: ['story-viewers', storyId],
     enabled: !!storyId && !!enabled,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: views, error } = await supabase
         .from('story_views')
-        .select('profiles(id, username, full_name, avatar_url)')
+        .select('viewer_id')
         .eq('story_id', storyId)
       if (error) throw error
-      return (data ?? []).map((r) => r.profiles).filter(Boolean)
+
+      const viewerIds = [...new Set((views ?? []).map((v) => v.viewer_id).filter(Boolean))]
+      if (!viewerIds.length) return []
+
+      const { data: profiles, error: pErr } = await supabase
+        .from('profiles')
+        .select('id, username, full_name, avatar_url')
+        .in('id', viewerIds)
+      if (pErr) throw pErr
+      return profiles ?? []
     },
   })
 }

@@ -132,9 +132,15 @@ export default function PostCard({ post }) {
       )}
 
       {post.image_urls?.length > 0 && (
-        <div className={`mt-2 grid gap-1 overflow-hidden rounded-2xl ${post.image_urls.length > 1 ? 'grid-cols-2' : ''}`}>
+        <div className={`mt-2 grid gap-1 overflow-hidden rounded-2xl bg-ink/5 dark:bg-paper/10 ${post.image_urls.length > 1 ? 'grid-cols-2' : ''}`}>
           {post.image_urls.map((u) => (
-            <img key={u} src={u} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+            <img
+              key={u}
+              src={u}
+              alt=""
+              decoding="async"
+              className={`w-full object-cover ${post.image_urls.length === 1 ? 'max-h-[520px]' : 'aspect-square'}`}
+            />
           ))}
         </div>
       )}

@@ -7,7 +7,7 @@ import StoryViewer from './StoryViewer'
 
 export default function StoryBar() {
   const { user } = useAuth()
-  const { data: groups, isLoading } = useStories()
+  const { data: groups, isLoading, isError, error } = useStories()
   const [viewerIndex, setViewerIndex] = useState(null)
 
   const ownIndex = groups?.findIndex((g) => g.user_id === user?.id) ?? -1
@@ -74,6 +74,12 @@ export default function StoryBar() {
           )
         })}
       </div>
+
+      {isError && (
+        <p className="border-b border-ink/10 px-4 py-2 text-xs text-ping dark:border-paper/15">
+          {error?.message || 'Could not load stories'}
+        </p>
+      )}
 
       {viewerIndex !== null && groups?.length > 0 && (
         <StoryViewer groups={groups} initialGroupIndex={viewerIndex} onClose={() => setViewerIndex(null)} />

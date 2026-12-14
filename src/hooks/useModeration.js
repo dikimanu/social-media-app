@@ -33,6 +33,9 @@ export function useBlockUser() {
       qc.invalidateQueries({ queryKey: ['discover'] })
       qc.invalidateQueries({ queryKey: ['blocked-accounts'] })
       qc.invalidateQueries({ queryKey: ['is-blocked'] })
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      qc.invalidateQueries({ queryKey: ['stories'] })
+      qc.invalidateQueries({ queryKey: ['unread-messages'] })
     },
     onError: (e) => toast.error(e.message),
   })
@@ -52,6 +55,9 @@ export function useUnblockUser() {
       qc.invalidateQueries({ queryKey: ['profile'] })
       qc.invalidateQueries({ queryKey: ['discover'] })
       qc.invalidateQueries({ queryKey: ['is-blocked'] })
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      qc.invalidateQueries({ queryKey: ['stories'] })
+      qc.invalidateQueries({ queryKey: ['unread-messages'] })
     },
     onError: (e) => toast.error(e.message),
   })

@@ -6,6 +6,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 import { useAuth } from '../context/AuthContext'
 import { useAddComment, useComments, useDeleteComment, usePost } from '../hooks/usePosts'
 import PostCard from '../components/PostCard'
+import QueryError from '../components/QueryError'
 
 dayjs.extend(relativeTime)
 
@@ -15,7 +16,7 @@ export default function PostDetail() {
   const { user } = useAuth()
   const [text, setText] = useState('')
 
-  const { data: post, isLoading: postLoading } = usePost(id)
+  const { data: post, isLoading: postLoading, isError: postIsError, error: postError, refetch: refetchPost, isSuccess: postIsSuccess } = usePost(id)
   const commentsQuery = useComments(id)
   const addComment = useAddComment(id)
   const deleteComment = useDeleteComment(id)
@@ -25,8 +26,12 @@ export default function PostDetail() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!text.trim()) return
-    await addComment.mutateAsync(text)
-    setText('')
+    try {
+      await addComment.mutateAsync(text)
+      setText('')
+    } catch {
+      // handled by mutation onError
+    }
   }
 
   return (
@@ -48,7 +53,9 @@ export default function PostDetail() {
         </div>
       )}
 
-      {!postLoading && !post && (
+      {postIsError && <QueryError error={postError} onRetry={() => refetchPost()} />}
+
+      {postIsSuccess && !post && (
         <div className="p-8 text-center">
           <p className="font-semibold">Post not found</p>
           <p className="mt-1 text-sm opacity-70">It may have been deleted or is unavailable.</p>
@@ -86,7 +93,9 @@ export default function PostDetail() {
             </div>
           )}
 
-          {!commentsQuery.isLoading && !comments.length && (
+          {commentsQuery.isError && <QueryError error={commentsQuery.error} onRetry={() => commentsQuery.refetch()} />}
+
+          {commentsQuery.isSuccess && !comments.length && (
             <p className="p-8 text-center text-sm opacity-70">No comments yet. Be the first to reply.</p>
           )}
 
@@ -95,12 +104,21 @@ export default function PostDetail() {
               <div key={c.id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2 text-sm">
-                    <Link to={`/u/${c.profiles?.username}`} className="font-semibold hover:underline">
-                      {c.profiles?.full_name || `@${c.profiles?.username}`}
-                    </Link>
-                    <span className="text-xs opacity-60">
-                      @{c.profiles?.username} · {dayjs(c.created_at).fromNow()}
-                    </span>
+                    {c.profiles ? (
+                      <>
+                        <Link to={`/u/${c.profiles.username}`} className="font-semibold hover:underline">
+                          {c.profiles.full_name || `@${c.profiles.username}`}
+                        </Link>
+                        <span className="text-xs opacity-60">
+                          @{c.profiles.username} · {dayjs(c.created_at).fromNow()}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold opacity-60">unavailable</span>
+                        <span className="text-xs opacity-60">· {dayjs(c.created_at).fromNow()}</span>
+                      </>
+                    )}
                   </div>
                   <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.content}</p>
                 </div>

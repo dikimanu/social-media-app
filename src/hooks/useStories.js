@@ -3,7 +3,7 @@ import imageCompression from 'browser-image-compression'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { validateCompressedSize, validateImageFile } from '../utils/fileValidation'
+import { extractStoragePath, validateCompressedSize, validateImageFile } from '../utils/fileValidation'
 
 export function useStories() {
   const { user } = useAuth()
@@ -11,47 +11,21 @@ export function useStories() {
     queryKey: ['stories', user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data: follows, error: fErr } = await supabase
-        .from('follows')
-        .select('following_id')
-        .eq('follower_id', user.id)
-      if (fErr) throw fErr
-
-      const allowedIds = [user.id, ...(follows ?? []).map((f) => f.following_id)]
-      const { data: stories, error } = await supabase
-        .from('stories')
-        .select('*')
-        .in('user_id', allowedIds)
-        .gt('expires_at', new Date().toISOString())
-        .order('created_at', { ascending: true })
-
+      const { data: rows, error } = await supabase.rpc('get_story_feed')
       if (error) throw error
-      if (!stories?.length) return []
-
-      const userIds = [...new Set(stories.map((s) => s.user_id))]
-      const { data: profiles, error: pErr } = await supabase
-        .from('profiles')
-        .select('id, username, full_name, avatar_url')
-        .in('id', userIds)
-      if (pErr) throw pErr
-
-      const profileMap = {}
-      for (const p of profiles ?? []) profileMap[p.id] = p
 
       const groups = new Map()
-      for (const s of stories) {
-        const p = profileMap[s.user_id]
-        if (!p) continue
-        if (!groups.has(p.id)) {
-          groups.set(p.id, {
-            user_id: p.id,
-            username: p.username,
-            full_name: p.full_name,
-            avatar_url: p.avatar_url,
+      for (const s of rows ?? []) {
+        if (!groups.has(s.user_id)) {
+          groups.set(s.user_id, {
+            user_id: s.user_id,
+            username: s.username,
+            full_name: s.full_name,
+            avatar_url: s.avatar_url,
             stories: [],
           })
         }
-        groups.get(p.id).stories.push(s)
+        groups.get(s.user_id).stories.push(s)
       }
 
       const list = Array.from(groups.values())
@@ -67,6 +41,7 @@ export function useCreateStory() {
   return useMutation({
     mutationFn: async ({ type, content, bgColor, file }) => {
       let mediaUrl = null
+      let uploadedPath = null
 
       if (type === 'image' && file) {
         validateImageFile(file)
@@ -74,12 +49,13 @@ export function useCreateStory() {
           maxSizeMB: 0.6,
           maxWidthOrHeight: 1080,
           fileType: 'image/webp',
-          useWebWorker: true,
+          useWebWorker: false,
         })
         validateCompressedSize(small, 5)
         const path = `${user.id}/${crypto.randomUUID()}.webp`
         const { error } = await supabase.storage.from('stories').upload(path, small, { contentType: 'image/webp' })
         if (error) throw error
+        uploadedPath = path
         mediaUrl = supabase.storage.from('stories').getPublicUrl(path).data.publicUrl
       } else if (type === 'video' && file) {
         if (file.size > 5 * 1024 * 1024) {
@@ -88,6 +64,7 @@ export function useCreateStory() {
         const path = `${user.id}/${crypto.randomUUID()}.mp4`
         const { error } = await supabase.storage.from('stories').upload(path, file, { contentType: file.type || 'video/mp4' })
         if (error) throw error
+        uploadedPath = path
         mediaUrl = supabase.storage.from('stories').getPublicUrl(path).data.publicUrl
       }
 
@@ -98,7 +75,12 @@ export function useCreateStory() {
         bg_color: type === 'text' ? bgColor : null,
         media_url: mediaUrl,
       })
-      if (error) throw error
+      if (error) {
+        if (uploadedPath) {
+          try { await supabase.storage.from('stories').remove([uploadedPath]) } catch {}
+        }
+        throw error
+      }
     },
     onSuccess: () => {
       toast.success('Story posted')
@@ -112,16 +94,10 @@ export function useDeleteStory() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (story) => {
-      if (story.media_url) {
-        const marker = '/storage/v1/object/public/stories/'
-        const idx = story.media_url.indexOf(marker)
-        if (idx !== -1) {
-          const path = story.media_url.slice(idx + marker.length)
-          await supabase.storage.from('stories').remove([path])
-        }
-      }
       const { error } = await supabase.from('stories').delete().eq('id', story.id)
       if (error) throw error
+      const path = extractStoragePath(story.media_url, 'stories')
+      if (path) await supabase.storage.from('stories').remove([path])
     },
     onSuccess: () => {
       toast.success('Story deleted')

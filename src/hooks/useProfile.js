@@ -3,7 +3,7 @@ import imageCompression from 'browser-image-compression'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { validateCompressedSize, validateImageFile } from '../utils/fileValidation'
+import { extractStoragePath, validateCompressedSize, validateImageFile } from '../utils/fileValidation'
 
 export function useMyProfile() {
   const { user } = useAuth()
@@ -129,6 +129,8 @@ export function useDiscover(search) {
         supabase.from('blocks').select('blocker_id, blocked_id').or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`),
         supabase.from('follows').select('following_id').eq('follower_id', user.id),
       ])
+      if (blocksRes.error) throw blocksRes.error
+      if (followsRes.error) throw followsRes.error
 
       const blockedSet = new Set([user.id])
       for (const b of blocksRes.data ?? []) {
@@ -137,10 +139,10 @@ export function useDiscover(search) {
       }
       const followingSet = new Set((followsRes.data ?? []).map((f) => f.following_id))
 
-      const trimmed = search.trim()
+      const trimmed = search.trim().replace(/^@+/, '').replace(/[,()"\\]/g, '')
       let data = []
       if (trimmed) {
-        const escaped = trimmed.replace(/[%_,\\]/g, (c) => `\\${c}`)
+        const escaped = trimmed.replace(/[%_]/g, (c) => `\\${c}`)
         const { data: rows, error } = await supabase
           .from('profiles')
           .select('*')
@@ -197,31 +199,76 @@ export function useUpdateProfile() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ full_name, bio, location, avatarFile, coverFile }) => {
-      const updates = { full_name: full_name.trim(), bio: bio.trim(), location: location.trim() }
-
-      if (avatarFile) {
-        validateImageFile(avatarFile)
-        const small = await imageCompression(avatarFile, { maxSizeMB: 0.3, maxWidthOrHeight: 400, fileType: 'image/webp', useWebWorker: true })
-        validateCompressedSize(small, 1)
-        const path = `${user.id}/${crypto.randomUUID()}.webp`
-        const { error } = await supabase.storage.from('avatars').upload(path, small, { contentType: 'image/webp' })
-        if (error) throw error
-        updates.avatar_url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+    mutationFn: async ({ username, full_name, bio, location, avatarFile, coverFile }) => {
+      const cleanUsername = username.trim().toLowerCase()
+      if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+        throw new Error('Username must be 3–20 lowercase letters, numbers, or _')
+      }
+      const updates = {
+        username: cleanUsername,
+        full_name: full_name.trim(),
+        bio: bio.trim(),
+        location: location.trim(),
       }
 
-      if (coverFile) {
-        validateImageFile(coverFile)
-        const small = await imageCompression(coverFile, { maxSizeMB: 0.6, maxWidthOrHeight: 1280, fileType: 'image/webp', useWebWorker: true })
-        validateCompressedSize(small, 2)
-        const path = `${user.id}/${crypto.randomUUID()}.webp`
-        const { error } = await supabase.storage.from('covers').upload(path, small, { contentType: 'image/webp' })
-        if (error) throw error
-        updates.cover_url = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl
+      let oldAvatar = null
+      let oldCover = null
+      let newAvatarPath = null
+      let newCoverPath = null
+      if (avatarFile || coverFile) {
+        const { data: current } = await supabase.from('profiles').select('avatar_url, cover_url').eq('id', user.id).single()
+        oldAvatar = current?.avatar_url
+        oldCover = current?.cover_url
       }
 
-      const { error } = await supabase.from('profiles').update(updates).eq('id', user.id)
-      if (error) throw error
+      try {
+        if (avatarFile) {
+          validateImageFile(avatarFile)
+          const small = await imageCompression(avatarFile, { maxSizeMB: 0.3, maxWidthOrHeight: 400, fileType: 'image/webp', useWebWorker: false })
+          validateCompressedSize(small, 1)
+          const path = `${user.id}/${crypto.randomUUID()}.webp`
+          const { error } = await supabase.storage.from('avatars').upload(path, small, { contentType: 'image/webp' })
+          if (error) throw error
+          newAvatarPath = path
+          updates.avatar_url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+        }
+
+        if (coverFile) {
+          validateImageFile(coverFile)
+          const small = await imageCompression(coverFile, { maxSizeMB: 0.6, maxWidthOrHeight: 1280, fileType: 'image/webp', useWebWorker: false })
+          validateCompressedSize(small, 2)
+          const path = `${user.id}/${crypto.randomUUID()}.webp`
+          const { error } = await supabase.storage.from('covers').upload(path, small, { contentType: 'image/webp' })
+          if (error) throw error
+          newCoverPath = path
+          updates.cover_url = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl
+        }
+
+        const { error } = await supabase.from('profiles').update(updates).eq('id', user.id)
+        if (error) {
+          if (error.code === '23505') throw new Error('That username is taken')
+          throw error
+        }
+      } catch (err) {
+        if (newAvatarPath) {
+          try { await supabase.storage.from('avatars').remove([newAvatarPath]) } catch {}
+        }
+        if (newCoverPath) {
+          try { await supabase.storage.from('covers').remove([newCoverPath]) } catch {}
+        }
+        throw err
+      }
+
+      if (avatarFile && oldAvatar) {
+        const oldPath = extractStoragePath(oldAvatar, 'avatars')
+        if (oldPath) await supabase.storage.from('avatars').remove([oldPath])
+      }
+      if (coverFile && oldCover) {
+        const oldPath = extractStoragePath(oldCover, 'covers')
+        if (oldPath) await supabase.storage.from('covers').remove([oldPath])
+      }
+
+      return cleanUsername
     },
     onSuccess: () => {
       toast.success('Profile updated')

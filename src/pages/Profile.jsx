@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { MapPin, MessageCircle, Pencil, MoreHorizontal, Ban, Flag } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +20,11 @@ export default function Profile() {
   const [tab, setTab] = useState('posts')
   const [menuOpen, setMenuOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
+
+  useEffect(() => {
+    setTab('posts')
+    setMenuOpen(false)
+  }, [username])
   const { data: profile, isLoading, isError } = useProfile(username)
   const { data: blocked } = useIsBlocked(profile?.id)
   const blockUser = useBlockUser()

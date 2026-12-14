@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Camera } from 'lucide-react'
 import { useMyProfile, useUpdateProfile } from '../hooks/useProfile'
@@ -8,6 +8,7 @@ export default function EditProfile() {
   const { data: profile, isLoading } = useMyProfile()
   const update = useUpdateProfile()
 
+  const [username, setUsername] = useState('')
   const [fullName, setFullName] = useState('')
   const [bio, setBio] = useState('')
   const [location, setLocation] = useState('')
@@ -16,6 +17,7 @@ export default function EditProfile() {
 
   useEffect(() => {
     if (profile) {
+      setUsername(profile.username || '')
       setFullName(profile.full_name || '')
       setBio(profile.bio || '')
       setLocation(profile.location || '')
@@ -24,9 +26,28 @@ export default function EditProfile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    await update.mutateAsync({ full_name: fullName, bio, location, avatarFile, coverFile })
-    if (profile?.username) navigate(`/u/${profile.username}`)
+    try {
+      const newUsername = await update.mutateAsync({ username, full_name: fullName, bio, location, avatarFile, coverFile })
+      navigate(`/u/${newUsername}`)
+    } catch {
+      // handled by mutation onError
+    }
   }
+
+  const avatarObjectUrl = useMemo(() => (avatarFile ? URL.createObjectURL(avatarFile) : null), [avatarFile])
+  const coverObjectUrl = useMemo(() => (coverFile ? URL.createObjectURL(coverFile) : null), [coverFile])
+
+  useEffect(() => {
+    return () => {
+      if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl)
+    }
+  }, [avatarObjectUrl])
+
+  useEffect(() => {
+    return () => {
+      if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl)
+    }
+  }, [coverObjectUrl])
 
   if (isLoading) {
     return (
@@ -38,8 +59,8 @@ export default function EditProfile() {
     )
   }
 
-  const avatarPreview = avatarFile ? URL.createObjectURL(avatarFile) : profile?.avatar_url
-  const coverPreview = coverFile ? URL.createObjectURL(coverFile) : profile?.cover_url
+  const avatarPreview = avatarObjectUrl || profile?.avatar_url
+  const coverPreview = coverObjectUrl || profile?.cover_url
 
   return (
     <main className="p-4">
@@ -79,6 +100,21 @@ export default function EditProfile() {
             )}
             <input type="file" accept="image/*" hidden onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} />
           </label>
+        </div>
+
+        <div>
+          <label htmlFor="username" className="mb-1 block text-sm font-medium">Username</label>
+          <input
+            id="username"
+            className="input"
+            value={username}
+            onChange={(e) => setUsername(e.target.value.toLowerCase())}
+            pattern="[a-z0-9_]{3,20}"
+            title="3–20 lowercase letters, numbers, or _"
+            maxLength={20}
+            required
+            placeholder="username"
+          />
         </div>
 
         <div>

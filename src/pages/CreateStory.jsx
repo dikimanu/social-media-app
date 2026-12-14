@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ImagePlus, Type, Video } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -13,6 +13,13 @@ export default function CreateStory() {
   const [content, setContent] = useState('')
   const [bgColor, setBgColor] = useState(COLORS[0])
   const [file, setFile] = useState(null)
+  const imagePreview = useMemo(() => (type === 'image' && file ? URL.createObjectURL(file) : null), [type, file])
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+    }
+  }, [imagePreview])
 
   const handleVideoChange = (e) => {
     const f = e.target.files?.[0]
@@ -43,8 +50,12 @@ export default function CreateStory() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    await createStory.mutateAsync({ type, content, bgColor, file })
-    navigate('/')
+    try {
+      await createStory.mutateAsync({ type, content, bgColor, file })
+      navigate('/')
+    } catch {
+      // handled by mutation onError
+    }
   }
 
   const canSubmit =
@@ -129,8 +140,8 @@ export default function CreateStory() {
 
         {type === 'image' && (
           <label className="flex h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/20 p-6 text-center dark:border-paper/20">
-            {file ? (
-              <img src={URL.createObjectURL(file)} alt="" className="max-h-full rounded-xl object-contain" />
+            {imagePreview ? (
+              <img src={imagePreview} alt="" className="max-h-full rounded-xl object-contain" />
             ) : (
               <>
                 <ImagePlus size={28} className="mb-2 opacity-60" />
@@ -153,7 +164,7 @@ export default function CreateStory() {
                 <p className="mt-1 text-xs opacity-60">MP4, max 15 seconds and 5 MB</p>
               </>
             )}
-            <input type="file" accept="video/mp4,video/*" hidden onChange={handleVideoChange} />
+            <input type="file" accept="video/mp4" hidden onChange={handleVideoChange} />
           </label>
         )}
 

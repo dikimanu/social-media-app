@@ -7,6 +7,7 @@ import {
   useMarkNotificationRead,
   useNotifications,
 } from '../hooks/useNotifications'
+import QueryError from '../components/QueryError'
 
 dayjs.extend(relativeTime)
 
@@ -26,7 +27,7 @@ function targetLink(n) {
 }
 
 export default function Notifications() {
-  const { data: items, isLoading } = useNotifications()
+  const { data: items, isLoading, isError, error, refetch, isSuccess } = useNotifications()
   const markOne = useMarkNotificationRead()
   const markAll = useMarkAllNotificationsRead()
 
@@ -55,7 +56,9 @@ export default function Notifications() {
         </div>
       )}
 
-      {!isLoading && !items?.length && (
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
+
+      {isSuccess && !items?.length && (
         <p className="p-8 text-center text-sm opacity-70">
           No notifications yet. Likes, comments, follows, and messages will show up here.
         </p>
@@ -85,7 +88,9 @@ export default function Notifications() {
               </div>
               <div className="min-w-0 flex-1 text-sm">
                 <p>
-                  <span className="font-semibold">{actor?.full_name || `@${actor?.username || 'someone'}`}</span>{' '}
+                  <span className="font-semibold">
+                    {actor?.full_name || (actor?.username ? `@${actor.username}` : 'unavailable')}
+                  </span>{' '}
                   {describe(n)}
                 </p>
                 <p className="text-xs opacity-60">{dayjs(n.created_at).fromNow()}</p>

@@ -15,3 +15,10 @@ export function validateCompressedSize(blob, maxMB) {
     throw new Error(`Compressed image exceeds ${maxMB} MB limit`)
   }
 }
+
+export function extractStoragePath(url, bucket) {
+  if (!url) return null
+  const marker = `/object/public/${bucket}/`
+  const idx = url.indexOf(marker)
+  return idx !== -1 ? url.slice(idx + marker.length) : null
+}

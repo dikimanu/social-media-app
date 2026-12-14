@@ -27,17 +27,33 @@ export default function Auth() {
     e.preventDefault()
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email: f.email, password: f.password })
-      if (error) toast.error(error.message)
-    } else {
-      const { error } = await supabase.auth.signUp({ email: f.email, password: f.password,
-        options: { data: { username: f.username.toLowerCase(), full_name: f.full_name }, emailRedirectTo: window.location.origin } })
       if (error) {
-        const msg = error.message || ''
-        if (msg.includes('duplicate') || msg.includes('profiles_username_key') || msg.includes('Database error saving new user')) {
-          toast.error('That username is taken')
+        if (error.message?.toLowerCase().includes('email not confirmed')) {
+          toast.error('Check your inbox and verify your email first')
         } else {
-          toast.error(msg)
+          toast.error(error.message)
         }
+      }
+    } else {
+      const uname = f.username.trim().toLowerCase()
+      const { data: available, error: availErr } = await supabase.rpc('username_available', { p: uname })
+      if (availErr) {
+        toast.error(availErr.message)
+        return
+      }
+      if (!available) {
+        toast.error('That username is taken')
+        return
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: f.email,
+        password: f.password,
+        options: { data: { username: uname, full_name: f.full_name }, emailRedirectTo: window.location.origin },
+      })
+      if (error) {
+        toast.error(error.message)
+      } else if (data.user?.identities?.length === 0) {
+        toast.error('An account with this email already exists. Try logging in.')
       } else {
         setSignedUp(true)
       }

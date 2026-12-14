@@ -26,13 +26,9 @@ export function useUnreadMessagesCount() {
     queryKey: ['unread-messages', user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { count, error } = await supabase
-        .from('messages')
-        .select('*', { count: 'exact', head: true })
-        .eq('receiver_id', user.id)
-        .eq('seen', false)
+      const { data, error } = await supabase.rpc('get_unread_count')
       if (error) throw error
-      return count ?? 0
+      return Number(data ?? 0)
     },
   })
 }
@@ -43,13 +39,9 @@ export function useIsBlocked(otherId) {
     queryKey: ['is-blocked', user?.id, otherId],
     enabled: !!user && !!otherId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('blocks')
-        .select('blocker_id')
-        .or(`and(blocker_id.eq.${user.id},blocked_id.eq.${otherId}),and(blocker_id.eq.${otherId},blocked_id.eq.${user.id})`)
-        .limit(1)
+      const { data, error } = await supabase.rpc('is_blocked', { a: user.id, b: otherId })
       if (error) throw error
-      return (data?.length ?? 0) > 0
+      return !!data
     },
   })
 }
@@ -88,6 +80,7 @@ export function useSendMessage(otherId) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ content, file }) => {
+      if (!user || !otherId) throw new Error('Recipient is unavailable')
       let imagePath = null
       if (file) {
         validateImageFile(file)
@@ -95,7 +88,7 @@ export function useSendMessage(otherId) {
           maxSizeMB: 0.4,
           maxWidthOrHeight: 1280,
           fileType: 'image/webp',
-          useWebWorker: true,
+          useWebWorker: false,
         })
         validateCompressedSize(small, 1)
         imagePath = `${user.id}/${crypto.randomUUID()}.webp`

@@ -1,10 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useBlockedAccounts, useUnblockUser } from '../hooks/useModeration'
+import QueryError from '../components/QueryError'
 
 export default function BlockedAccounts() {
   const navigate = useNavigate()
-  const { data: blocked, isLoading } = useBlockedAccounts()
+  const { data: blocked, isLoading, isError, error, refetch, isSuccess } = useBlockedAccounts()
   const unblock = useUnblockUser()
 
   return (
@@ -27,7 +28,9 @@ export default function BlockedAccounts() {
         </div>
       )}
 
-      {!isLoading && !blocked?.length && (
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
+
+      {isSuccess && !blocked?.length && (
         <p className="p-8 text-center text-sm opacity-70">You have not blocked any accounts.</p>
       )}
 

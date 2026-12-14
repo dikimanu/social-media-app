@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useProfile } from '../hooks/useProfile'
 import { useChatMessages, useIsBlocked, useMarkSeen, useSendMessage } from '../hooks/useChat'
+import QueryError from '../components/QueryError'
 
 export default function Chat() {
   const { username } = useParams()
@@ -14,7 +15,8 @@ export default function Chat() {
   const { user } = useAuth()
   const qc = useQueryClient()
 
-  const { data: other, isLoading: profileLoading } = useProfile(username)
+  const { data: other, isLoading: profileLoading, isError: profileError } = useProfile(username)
+  const unavailable = profileError || (!profileLoading && !other)
   const { data: blocked } = useIsBlocked(other?.id)
   const messagesQuery = useChatMessages(other?.id)
   const sendMessage = useSendMessage(other?.id)
@@ -25,17 +27,24 @@ export default function Chat() {
   const [otherTyping, setOtherTyping] = useState(false)
   const bottomRef = useRef(null)
   const typingTimer = useRef(null)
+  const lastTypingSent = useRef(0)
+  const lastNewestId = useRef(null)
   const channelRef = useRef(null)
 
   const messages = (messagesQuery.data?.pages.flat() ?? []).slice().reverse()
+  const newestId = messages[messages.length - 1]?.id ?? null
+  const hasUnseen = messages.some((m) => m.sender_id === other?.id && !m.seen)
 
   useEffect(() => {
-    if (other?.id) markSeen.mutate()
-  }, [other?.id, messages.length])
+    if (other?.id && hasUnseen) markSeen.mutate()
+  }, [other?.id, hasUnseen])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages.length])
+    if (newestId && newestId !== lastNewestId.current) {
+      lastNewestId.current = newestId
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [newestId])
 
   useEffect(() => {
     if (!user || !other?.id) return
@@ -49,7 +58,16 @@ export default function Chat() {
           if (payload.new.sender_id === other.id) {
             qc.invalidateQueries({ queryKey: ['chat', user.id, other.id] })
             qc.invalidateQueries({ queryKey: ['conversations'] })
-            markSeen.mutate()
+            if (document.visibilityState === 'visible') markSeen.mutate()
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages', filter: `sender_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.new.receiver_id === other.id) {
+            qc.invalidateQueries({ queryKey: ['chat', user.id, other.id] })
           }
         }
       )
@@ -71,25 +89,33 @@ export default function Chat() {
 
   const handleTyping = (val) => {
     setText(val)
-    channelRef.current?.send({
-      type: 'broadcast',
-      event: 'typing',
-      payload: { userId: user?.id },
-    })
+    const now = Date.now()
+    if (now - lastTypingSent.current >= 1000) {
+      lastTypingSent.current = now
+      channelRef.current?.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { userId: user?.id },
+      })
+    }
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if ((!text.trim() && !file) || blocked) return
-    await sendMessage.mutateAsync({ content: text, file })
-    setText('')
-    setFile(null)
+    if (!other?.id || (!text.trim() && !file) || blocked || unavailable) return
+    try {
+      await sendMessage.mutateAsync({ content: text, file })
+      setText('')
+      setFile(null)
+    } catch {
+      // handled by mutation onError
+    }
   }
 
   const lastOwnIdx = messages.map((m) => m.sender_id === user?.id).lastIndexOf(true)
 
   return (
-    <main className="flex h-[calc(100vh-8rem)] flex-col md:h-[calc(100vh-2rem)]">
+    <main className="flex h-[calc(100dvh-8rem)] flex-col md:h-[calc(100dvh-2rem)]">
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-ink/10 px-4 py-3 dark:border-paper/15">
         <button
@@ -127,7 +153,9 @@ export default function Chat() {
           </div>
         )}
 
-        {!messagesQuery.isLoading && !messages.length && (
+        {messagesQuery.isError && <QueryError error={messagesQuery.error} onRetry={() => messagesQuery.refetch()} />}
+
+        {messagesQuery.isSuccess && messages.length === 0 && (
           <p className="p-8 text-center text-sm opacity-60">No messages yet. Say hello!</p>
         )}
 
@@ -158,7 +186,11 @@ export default function Chat() {
       </div>
 
       {/* Input */}
-      {blocked ? (
+      {unavailable ? (
+        <p className="border-t border-ink/10 p-4 text-center text-sm opacity-70 dark:border-paper/15">
+          This user isn&apos;t available
+        </p>
+      ) : blocked ? (
         <p className="border-t border-ink/10 p-4 text-center text-sm opacity-70 dark:border-paper/15">
           You can&apos;t message this person
         </p>

@@ -1,9 +1,9 @@
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Home, Compass, PlusCircle, MessageCircle, Bell, User, Bookmark, Moon, LogOut } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useMyProfile } from '../hooks/useProfile'
 import { useUnreadMessagesCount } from '../hooks/useChat'
-import { useNotificationsRealtime, useUnreadNotificationsCount } from '../hooks/useNotifications'
+import { useMessagesRealtime, useNotificationsRealtime, useUnreadNotificationsCount } from '../hooks/useNotifications'
 import { useTheme } from '../context/ThemeContext'
 
 function NavItem({ to, icon: Icon, label, badge = 0, end = false }) {
@@ -39,6 +39,7 @@ export default function Layout({ children }) {
   const { data: unreadNotifications = 0 } = useUnreadNotificationsCount()
   const { toggleTheme } = useTheme()
   useNotificationsRealtime()
+  useMessagesRealtime()
   const profilePath = myProfile?.username ? `/u/${myProfile.username}` : '/settings/profile'
 
   return (
@@ -85,6 +86,13 @@ export default function Layout({ children }) {
             Ping<span className="text-ping">Up</span>
           </Link>
           <div className="flex gap-2">
+            <Link
+              to="/saved"
+              aria-label="Saved posts"
+              className="rounded-lg p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ping"
+            >
+              <Bookmark size={20} />
+            </Link>
             <button
               aria-label="Toggle dark mode"
               onClick={toggleTheme}
@@ -102,7 +110,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <div className="mx-auto max-w-xl">{children}</div>
+        <div className="mx-auto max-w-xl">{children ?? <Outlet />}</div>
       </div>
 
       {/* Mobile bottom nav */}

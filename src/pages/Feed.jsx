@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImagePlus } from 'lucide-react'
 import imageCompression from 'browser-image-compression'
@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { validateCompressedSize, validateImageFile } from '../utils/fileValidation'
 import PostCard from '../components/PostCard'
 import StoryBar from '../components/StoryBar'
+import QueryError from '../components/QueryError'
 const PAGE = 10
 function Composer() {
   const { user } = useAuth()
@@ -17,23 +18,53 @@ function Composer() {
   const post = useMutation({
     mutationFn: async () => {
       const urls = []
+      const paths = []
       for (const file of files) {
         validateImageFile(file)
-        const small = await imageCompression(file, { maxSizeMB: 0.3, maxWidthOrHeight: 1280, fileType: 'image/webp', useWebWorker: true })
+        const small = await imageCompression(file, { maxSizeMB: 0.3, maxWidthOrHeight: 1280, fileType: 'image/webp', useWebWorker: false })
         validateCompressedSize(small, 1)
         const path = `${user.id}/${crypto.randomUUID()}.webp`
         const { error } = await supabase.storage.from('posts').upload(path, small, { contentType: 'image/webp' })
-        if (error) throw error
+        if (error) {
+          if (paths.length) await supabase.storage.from('posts').remove(paths)
+          throw error
+        }
+        paths.push(path)
         urls.push(supabase.storage.from('posts').getPublicUrl(path).data.publicUrl)
       }
       const { error } = await supabase.from('posts').insert({ user_id: user.id, content: text.trim(), image_urls: urls })
-      if (error) throw error
+      if (error) {
+        if (paths.length) await supabase.storage.from('posts').remove(paths)
+        throw error
+      }
     },
-    onSuccess: () => { setText(''); setFiles([]); qc.invalidateQueries({ queryKey: ['feed'] }) },
+    onSuccess: () => {
+      setText('')
+      setFiles([])
+      qc.invalidateQueries({ queryKey: ['feed'] })
+      qc.invalidateQueries({ queryKey: ['profile'] })
+      qc.invalidateQueries({ queryKey: ['profile-posts'] })
+    },
     onError: (e) => toast.error(e.message) })
   return (
     <div className="border-b border-ink/10 p-4 dark:border-paper/15">
       <textarea className="input" rows={3} maxLength={2000} placeholder="What's pinging?" value={text} onChange={(e) => setText(e.target.value)} />
+      {files.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {files.map((f, i) => (
+            <span key={i} className="rounded-full bg-ink/5 px-2.5 py-1 text-xs dark:bg-paper/10">
+              {f.name}
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={() => setFiles([])}
+            className="text-xs font-medium text-ping hover:underline"
+          >
+            Clear
+          </button>
+        </div>
+      )}
       <div className="mt-2 flex items-center justify-between">
         <label className="flex cursor-pointer items-center gap-1 text-sm">
           <ImagePlus size={20} />{files.length ? `${files.length} image(s)` : 'Add images'}
@@ -55,13 +86,41 @@ export default function Feed() {
     },
     getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined) })
   const posts = q.data?.pages.flat() ?? []
+  const sentinelRef = useRef(null)
+
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !q.hasNextPage) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && q.hasNextPage && !q.isFetchingNextPage) {
+          q.fetchNextPage()
+        }
+      },
+      { rootMargin: '200px' }
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [q.hasNextPage, q.isFetchingNextPage, q.fetchNextPage])
+
   return (
     <main>
       <StoryBar />
       <Composer />
       {q.isLoading && <div className="m-4 h-24 animate-pulse rounded-2xl bg-ink/10 dark:bg-paper/10" />}
-      {!q.isLoading && !posts.length && <p className="p-8 text-center opacity-70">Nothing here yet. Write a post, or follow someone to fill your feed.</p>}
+      {q.isError && <QueryError error={q.error} onRetry={() => q.refetch()} />}
+      {q.isSuccess && !posts.length && <p className="p-8 text-center opacity-70">Nothing here yet. Write a post, or follow someone to fill your feed.</p>}
       {posts.map((p) => <PostCard key={p.id} post={{ ...p, author: { full_name: p.full_name, username: p.username } }} />)}
-      {q.hasNextPage && <button className="mx-auto my-4 block underline" onClick={() => q.fetchNextPage()}>Load more</button>}
+      {q.hasNextPage && (
+        <div ref={sentinelRef} className="py-4 text-center">
+          <button
+            className="mx-auto block text-sm underline"
+            disabled={q.isFetchingNextPage}
+            onClick={() => q.fetchNextPage()}
+          >
+            {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
+      )}
     </main>)
 }

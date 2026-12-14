@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useDiscover, useToggleFollow } from '../hooks/useProfile'
+import QueryError from '../components/QueryError'
 
 export default function Discover() {
   const [input, setInput] = useState('')
@@ -13,7 +14,7 @@ export default function Discover() {
     return () => clearTimeout(id)
   }, [input])
 
-  const { data: people, isLoading } = useDiscover(debounced)
+  const { data: people, isLoading, isError, error, refetch, isSuccess } = useDiscover(debounced)
 
   return (
     <main className="p-4">
@@ -43,7 +44,9 @@ export default function Discover() {
         </div>
       )}
 
-      {!isLoading && !people?.length && (
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
+
+      {isSuccess && !people?.length && (
         <p className="p-8 text-center text-sm opacity-70">
           {debounced.trim()
             ? 'No people matched your search. Try another name or username.'

@@ -2,12 +2,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useFollowList, useToggleFollow } from '../hooks/useProfile'
+import QueryError from '../components/QueryError'
 
 export default function FollowList({ type }) {
   const { username } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { data: users, isLoading } = useFollowList(username, type)
+  const { data: users, isLoading, isError, error, refetch, isSuccess } = useFollowList(username, type)
   const toggleFollow = useToggleFollow()
 
   const title = type === 'followers' ? 'Followers' : 'Following'
@@ -35,7 +36,9 @@ export default function FollowList({ type }) {
         </div>
       )}
 
-      {!isLoading && !users?.length && (
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
+
+      {isSuccess && !users?.length && (
         <p className="p-8 text-center text-sm opacity-70">
           {type === 'followers'
             ? 'No followers yet.'

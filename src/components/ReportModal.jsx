@@ -1,16 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useReport } from '../hooks/useModeration'
 
 export default function ReportModal({ targetUserId, postId = null, onClose }) {
   const [reason, setReason] = useState('')
+  const textareaRef = useRef(null)
   const report = useReport()
+
+  useEffect(() => {
+    textareaRef.current?.focus()
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!reason.trim()) return
-    await report.mutateAsync({ targetUserId, postId, reason })
-    onClose()
+    try {
+      await report.mutateAsync({ targetUserId, postId, reason })
+      onClose()
+    } catch {
+      // handled by mutation onError
+    }
   }
 
   return (
@@ -24,6 +38,7 @@ export default function ReportModal({ targetUserId, postId = null, onClose }) {
         </div>
         <form onSubmit={handleSubmit} className="space-y-3">
           <textarea
+            ref={textareaRef}
             className="input"
             rows={4}
             maxLength={500}

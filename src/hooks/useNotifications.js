@@ -14,6 +14,7 @@ export function useNotifications() {
         .from('notifications')
         .select('*, actor:profiles!notifications_actor_id_fkey(username, full_name, avatar_url)')
         .eq('user_id', user.id)
+        .neq('type', 'message')
         .order('created_at', { ascending: false })
         .limit(50)
       if (error) throw error
@@ -33,6 +34,7 @@ export function useUnreadNotificationsCount() {
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('read', false)
+        .neq('type', 'message')
       if (error) throw error
       return count ?? 0
     },
@@ -63,6 +65,7 @@ export function useMarkAllNotificationsRead() {
         .update({ read: true })
         .eq('user_id', user.id)
         .eq('read', false)
+        .neq('type', 'message')
       if (error) throw error
     },
     onSuccess: () => {
@@ -81,26 +84,50 @@ export function useNotificationsRealtime() {
   useEffect(() => {
     if (!user) return
     const ch = supabase
-      .channel(`notifications:${user.id}`)
+      .channel(`notifications:${user.id}:${crypto.randomUUID()}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
         (payload) => {
           qc.invalidateQueries({ queryKey: ['notifications'] })
           qc.invalidateQueries({ queryKey: ['unread-notifications'] })
+          qc.invalidateQueries({ queryKey: ['unread-messages'] })
+          qc.invalidateQueries({ queryKey: ['conversations'] })
           const type = payload.new?.type
-          if (type === 'message' && window.location.pathname.startsWith('/messages/')) return
+          if (type === 'message') return
           const labels = {
             like: 'Someone liked your post',
             comment: 'Someone commented on your post',
             follow: 'You have a new follower',
-            message: 'New message received',
           }
           toast(labels[type] || 'New notification')
         }
       )
       .subscribe()
 
+    return () => {
+      supabase.removeChannel(ch)
+    }
+  }, [user?.id])
+}
+
+export function useMessagesRealtime() {
+  const { user } = useAuth()
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!user) return
+    const ch = supabase
+      .channel(`messages-global:${user.id}:${crypto.randomUUID()}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages', filter: `receiver_id=eq.${user.id}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ['unread-messages'] })
+          qc.invalidateQueries({ queryKey: ['conversations'] })
+          if (!window.location.pathname.startsWith('/messages/')) toast('New message')
+        }
+      )
+      .subscribe()
     return () => {
       supabase.removeChannel(ch)
     }

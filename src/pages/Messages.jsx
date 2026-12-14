@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { useConversations } from '../hooks/useChat'
+import QueryError from '../components/QueryError'
 
 dayjs.extend(relativeTime)
 
 export default function Messages() {
-  const { data: conversations, isLoading } = useConversations()
+  const { data: conversations, isLoading, isError, error, refetch, isSuccess } = useConversations()
 
   return (
     <main>
@@ -21,7 +22,9 @@ export default function Messages() {
         </div>
       )}
 
-      {!isLoading && !conversations?.length && (
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
+
+      {isSuccess && !conversations?.length && (
         <p className="p-8 text-center text-sm opacity-70">
           No conversations yet. Visit someone&apos;s profile to send a message.
         </p>

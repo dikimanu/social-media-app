@@ -1,8 +1,20 @@
 import { useSavedPosts } from '../hooks/usePosts'
 import PostCard from '../components/PostCard'
+import QueryError from '../components/QueryError'
 
 export default function Saved() {
-  const { data: posts, isLoading, isError, error, refetch } = useSavedPosts()
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isSuccess,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useSavedPosts()
+  const posts = data?.pages.flat() ?? []
 
   return (
     <main>
@@ -17,24 +29,27 @@ export default function Saved() {
         </div>
       )}
 
-      {isError && (
-        <div className="m-4 rounded-2xl border border-ping/30 bg-ping/5 p-4 text-center text-sm">
-          <p className="font-medium text-ping">{error?.message || 'Could not load saved posts'}</p>
-          <button onClick={() => refetch()} className="btn mt-3 text-xs">
-            Retry
-          </button>
-        </div>
-      )}
+      {isError && <QueryError error={error} onRetry={() => refetch()} />}
 
-      {!isLoading && !isError && !posts?.length && (
+      {isSuccess && posts.length === 0 && (
         <p className="p-8 text-center text-sm opacity-70">
           No saved posts yet. Tap the bookmark icon on any post to save it here.
         </p>
       )}
 
-      {posts?.map((p) => (
+      {posts.map((p) => (
         <PostCard key={p.id} post={{ ...p, author: { full_name: p.full_name, username: p.username } }} />
       ))}
+
+      {hasNextPage && (
+        <button
+          onClick={() => fetchNextPage()}
+          disabled={isFetchingNextPage}
+          className="mx-auto my-4 block text-sm underline"
+        >
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </button>
+      )}
     </main>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart, Bookmark, Trash2, Link as LinkIcon, MessageCircle, Pencil, MoreHorizontal, Ban, Flag } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useBlockUser } from '../hooks/useModeration'
+import { extractStoragePath } from '../utils/fileValidation'
 import ReportModal from './ReportModal'
 
 dayjs.extend(relativeTime)
@@ -30,10 +31,28 @@ export default function PostCard({ post }) {
   const [draft, setDraft] = useState(post.content || '')
   const [menuOpen, setMenuOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const menuRef = useRef(null)
   const blockUser = useBlockUser()
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['feed'] })
+    qc.invalidateQueries({ queryKey: ['profile'] })
     qc.invalidateQueries({ queryKey: ['profile-posts'] })
     qc.invalidateQueries({ queryKey: ['saved-posts'] })
     qc.invalidateQueries({ queryKey: ['post', post.id] })
@@ -69,6 +88,8 @@ export default function PostCard({ post }) {
     mutationFn: async () => {
       const { error } = await supabase.from('posts').delete().eq('id', post.id)
       if (error) throw error
+      const paths = (post.image_urls ?? []).map((u) => extractStoragePath(u, 'posts')).filter(Boolean)
+      if (paths.length) await supabase.storage.from('posts').remove(paths)
     },
     onSuccess: () => {
       toast.success('Post deleted')
@@ -84,17 +105,31 @@ export default function PostCard({ post }) {
 
   const username = post.author?.username || post.username
   const fullName = post.author?.full_name || post.full_name
+  const avatarUrl = post.avatar_url || post.author?.avatar_url
+  const initials = (fullName || username || '?').slice(0, 2).toUpperCase()
 
   return (
     <article className="border-b border-ink/10 px-4 py-4 dark:border-paper/15">
-      <div className="flex items-baseline gap-2">
-        <Link to={`/u/${username}`} className="font-bold hover:underline">
-          {fullName || `@${username}`}
+      <div className="flex items-center gap-2.5">
+        <Link
+          to={`/u/${username}`}
+          className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/20 text-xs font-bold text-ping"
+        >
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={username} className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
         </Link>
-        <span className="text-sm opacity-60">
-          @{username} · {dayjs(post.created_at).fromNow()}
-          {isEdited && ' · edited'}
-        </span>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <Link to={`/u/${username}`} className="font-bold hover:underline">
+            {fullName || `@${username}`}
+          </Link>
+          <span className="text-sm opacity-60">
+            @{username} · {dayjs(post.created_at).fromNow()}
+            {isEdited && ' · edited'}
+          </span>
+        </div>
       </div>
 
       {editing ? (
@@ -148,8 +183,9 @@ export default function PostCard({ post }) {
       <div className="mt-3 flex items-center gap-6 text-sm">
         <button
           aria-label={post.liked ? 'Unlike' : 'Like'}
+          disabled={like.isPending}
           onClick={() => like.mutate()}
-          className={`flex items-center gap-1 ${post.liked ? 'text-ping' : ''}`}
+          className={`flex items-center gap-1 disabled:opacity-50 ${post.liked ? 'text-ping' : ''}`}
         >
           <Heart size={18} fill={post.liked ? 'currentColor' : 'none'} />
           {post.like_count ?? 0}
@@ -160,15 +196,26 @@ export default function PostCard({ post }) {
           {post.comment_count ?? 0}
         </Link>
 
-        <button aria-label="Save" onClick={() => save.mutate()} className={post.saved ? 'text-ping' : ''}>
+        <button
+          aria-label="Save"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+          className={`disabled:opacity-50 ${post.saved ? 'text-ping' : ''}`}
+        >
           <Bookmark size={18} fill={post.saved ? 'currentColor' : 'none'} />
         </button>
 
         <button
           aria-label="Copy link"
           onClick={() => {
-            navigator.clipboard.writeText(`${location.origin}/post/${post.id}`)
-            toast.success('Link copied')
+            if (!navigator.clipboard?.writeText) {
+              toast.error('Clipboard unavailable')
+              return
+            }
+            navigator.clipboard
+              .writeText(`${location.origin}/post/${post.id}`)
+              .then(() => toast.success('Link copied'))
+              .catch(() => toast.error('Could not copy link'))
           }}
         >
           <LinkIcon size={18} />
@@ -190,7 +237,7 @@ export default function PostCard({ post }) {
             </button>
           </div>
         ) : (
-          <div className="relative ml-auto">
+          <div ref={menuRef} className="relative ml-auto">
             <button aria-label="More options" onClick={() => setMenuOpen((v) => !v)}>
               <MoreHorizontal size={18} />
             </button>

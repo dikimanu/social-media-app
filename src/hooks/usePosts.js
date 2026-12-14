@@ -77,65 +77,18 @@ export function useDeleteComment(postId) {
 
 export function useSavedPosts() {
   const { user } = useAuth()
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['saved-posts', user?.id],
     enabled: !!user,
-    queryFn: async () => {
-      const { data: bookmarkRows, error: bErr } = await supabase
-        .from('bookmarks')
-        .select('post_id')
-        .eq('user_id', user.id)
-        .order('post_id', { ascending: false })
-      if (bErr) throw bErr
-
-      const postIds = (bookmarkRows ?? []).map((b) => b.post_id).filter(Boolean)
-      if (!postIds.length) return []
-
-      const { data: postRows, error: pErr } = await supabase
-        .from('posts')
-        .select('*')
-        .in('id', postIds)
-      if (pErr) throw pErr
-
-      const rows = postRows ?? []
-      if (!rows.length) return []
-
-      const userIds = [...new Set(rows.map((p) => p.user_id))]
-      const [profilesRes, likesRes, myLikesRes, commentsRes] = await Promise.all([
-        supabase.from('profiles').select('id, username, full_name, avatar_url').in('id', userIds),
-        supabase.from('likes').select('post_id').in('post_id', postIds),
-        supabase.from('likes').select('post_id').eq('user_id', user.id).in('post_id', postIds),
-        supabase.from('comments').select('post_id').in('post_id', postIds),
-      ])
-      if (profilesRes.error) throw profilesRes.error
-      if (likesRes.error) throw likesRes.error
-      if (myLikesRes.error) throw myLikesRes.error
-      if (commentsRes.error) throw commentsRes.error
-
-      const profileMap = {}
-      for (const pr of profilesRes.data ?? []) profileMap[pr.id] = pr
-      const likeCounts = {}
-      for (const l of likesRes.data ?? []) likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1
-      const commentCounts = {}
-      for (const c of commentsRes.data ?? []) commentCounts[c.post_id] = (commentCounts[c.post_id] || 0) + 1
-      const likedSet = new Set((myLikesRes.data ?? []).map((l) => l.post_id))
-
-      const postMap = {}
-      for (const p of rows) {
-        const pr = profileMap[p.user_id]
-        postMap[p.id] = {
-          ...p,
-          username: pr?.username,
-          full_name: pr?.full_name,
-          avatar_url: pr?.avatar_url,
-          like_count: likeCounts[p.id] || 0,
-          comment_count: commentCounts[p.id] || 0,
-          liked: likedSet.has(p.id),
-          saved: true,
-        }
-      }
-
-      return postIds.map((id) => postMap[id]).filter(Boolean)
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await supabase.rpc('get_saved_posts', {
+        p_limit: 10,
+        p_offset: pageParam,
+      })
+      if (error) throw error
+      return data ?? []
     },
+    getNextPageParam: (last, all) => (last.length === 10 ? all.length * 10 : undefined),
   })
 }

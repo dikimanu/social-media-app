@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { X, Trash2, Eye } from 'lucide-react'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -16,8 +16,9 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
   const [durationMs, setDurationMs] = useState(5000)
   const [showViewers, setShowViewers] = useState(false)
   const videoRef = useRef(null)
+  const holdStartRef = useRef(0)
 
-  const recordView = useRecordStoryView()
+  const { mutate: recordStoryView } = useRecordStoryView()
   const deleteStory = useDeleteStory()
 
   const group = groups[groupIdx]
@@ -25,41 +26,8 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
   const isOwn = story?.user_id === user?.id
   const { data: viewers } = useStoryViewers(story?.id, isOwn && showViewers)
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowRight') next()
-      if (e.key === 'ArrowLeft') prev()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  useEffect(() => {
-    if (!story) return
+  const next = useCallback(() => {
     setProgress(0)
-    setShowViewers(false)
-    setDurationMs(story.type === 'video' ? 15000 : 5000)
-    recordView.mutate(story)
-  }, [story?.id])
-
-  useEffect(() => {
-    if (!story || paused || showViewers) return
-    const step = 50
-    const id = setInterval(() => {
-      setProgress((p) => {
-        const nextVal = p + (step / durationMs) * 100
-        if (nextVal >= 100) {
-          next()
-          return 0
-        }
-        return nextVal
-      })
-    }, step)
-    return () => clearInterval(id)
-  }, [story?.id, paused, showViewers, durationMs])
-
-  const next = () => {
     if (!group) return onClose()
     if (storyIdx + 1 < group.stories.length) {
       setStoryIdx(storyIdx + 1)
@@ -69,17 +37,50 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
     } else {
       onClose()
     }
-  }
+  }, [group, storyIdx, groupIdx, groups.length, onClose])
 
-  const prev = () => {
+  const prev = useCallback(() => {
     if (storyIdx > 0) {
+      setProgress(0)
       setStoryIdx(storyIdx - 1)
     } else if (groupIdx > 0) {
+      setProgress(0)
       const prevGroup = groups[groupIdx - 1]
       setGroupIdx(groupIdx - 1)
       setStoryIdx(prevGroup.stories.length - 1)
     }
-  }
+  }, [storyIdx, groupIdx, groups])
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'ArrowRight') next()
+      if (e.key === 'ArrowLeft') prev()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, next, prev])
+
+  useEffect(() => {
+    if (!story) return
+    setProgress(0)
+    setShowViewers(false)
+    setDurationMs(story.type === 'video' ? 15000 : 5000)
+    recordStoryView(story)
+  }, [story?.id, recordStoryView])
+
+  useEffect(() => {
+    if (!story || paused || showViewers) return
+    const step = 50
+    const id = setInterval(() => {
+      setProgress((p) => Math.min(100, p + (step / durationMs) * 100))
+    }, step)
+    return () => clearInterval(id)
+  }, [story?.id, paused, showViewers, durationMs])
+
+  useEffect(() => {
+    if (progress >= 100) next()
+  }, [progress, next])
 
   if (!group || !story) return null
 
@@ -126,8 +127,12 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
               <button
                 aria-label="Delete story"
                 onClick={async () => {
-                  await deleteStory.mutateAsync(story)
-                  onClose()
+                  try {
+                    await deleteStory.mutateAsync(story)
+                    onClose()
+                  } catch {
+                    // handled by mutation onError
+                  }
                 }}
                 className="rounded-full bg-black/40 p-2 hover:bg-black/60"
               >
@@ -144,10 +149,19 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
         <div
           className="relative flex flex-1 items-center justify-center select-none"
           onPointerDown={() => {
+            holdStartRef.current = Date.now()
             setPaused(true)
             videoRef.current?.pause()
           }}
           onPointerUp={() => {
+            setPaused(false)
+            videoRef.current?.play().catch(() => {})
+          }}
+          onPointerCancel={() => {
+            setPaused(false)
+            videoRef.current?.play().catch(() => {})
+          }}
+          onPointerLeave={() => {
             setPaused(false)
             videoRef.current?.play().catch(() => {})
           }}
@@ -170,6 +184,7 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
               ref={videoRef}
               src={story.media_url}
               autoPlay
+              muted
               playsInline
               onLoadedMetadata={(e) => {
                 const dur = e.currentTarget.duration
@@ -184,6 +199,7 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
             aria-label="Previous story"
             onClick={(e) => {
               e.stopPropagation()
+              if (Date.now() - holdStartRef.current > 200) return
               prev()
             }}
             className="absolute inset-y-16 left-0 w-1/3"
@@ -192,6 +208,7 @@ export default function StoryViewer({ groups, initialGroupIndex, onClose }) {
             aria-label="Next story"
             onClick={(e) => {
               e.stopPropagation()
+              if (Date.now() - holdStartRef.current > 200) return
               next()
             }}
             className="absolute inset-y-16 right-0 w-1/3"

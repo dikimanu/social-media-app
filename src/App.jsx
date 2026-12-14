@@ -32,7 +32,7 @@ function PageSkeleton() {
   )
 }
 
-function Protected({ children }) {
+function ProtectedShell() {
   const { session, user, isRecovery } = useAuth()
   const { data: myProfile } = useMyProfile()
   const navigate = useNavigate()
@@ -58,31 +58,42 @@ function Protected({ children }) {
   }, [user?.id, myProfile?.username, pathname])
 
   if (session === undefined) return <PageSkeleton />
-  return session ? children : <Navigate to="/login" replace />
+  return session ? <Layout /> : <Navigate to="/login" replace />
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
+        <ScrollToTop />
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/login" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/" element={<Protected><Layout><Feed /></Layout></Protected>} />
-            <Route path="/u/:username" element={<Protected><Layout><Profile /></Layout></Protected>} />
-            <Route path="/u/:username/followers" element={<Protected><Layout><FollowList type="followers" /></Layout></Protected>} />
-            <Route path="/u/:username/following" element={<Protected><Layout><FollowList type="following" /></Layout></Protected>} />
-            <Route path="/settings/profile" element={<Protected><Layout><EditProfile /></Layout></Protected>} />
-            <Route path="/settings/blocked" element={<Protected><Layout><BlockedAccounts /></Layout></Protected>} />
-            <Route path="/post/:id" element={<Protected><Layout><PostDetail /></Layout></Protected>} />
-            <Route path="/saved" element={<Protected><Layout><Saved /></Layout></Protected>} />
-            <Route path="/discover" element={<Protected><Layout><Discover /></Layout></Protected>} />
-            <Route path="/stories/create" element={<Protected><Layout><CreateStory /></Layout></Protected>} />
-            <Route path="/messages" element={<Protected><Layout><Messages /></Layout></Protected>} />
-            <Route path="/messages/:username" element={<Protected><Layout><Chat /></Layout></Protected>} />
-            <Route path="/notifications" element={<Protected><Layout><Notifications /></Layout></Protected>} />
-            <Route path="*" element={<Protected><Layout><NotFound /></Layout></Protected>} />
+            <Route element={<ProtectedShell />}>
+              <Route path="/" element={<Feed />} />
+              <Route path="/u/:username" element={<Profile />} />
+              <Route path="/u/:username/followers" element={<FollowList type="followers" />} />
+              <Route path="/u/:username/following" element={<FollowList type="following" />} />
+              <Route path="/settings/profile" element={<EditProfile />} />
+              <Route path="/settings/blocked" element={<BlockedAccounts />} />
+              <Route path="/post/:id" element={<PostDetail />} />
+              <Route path="/saved" element={<Saved />} />
+              <Route path="/discover" element={<Discover />} />
+              <Route path="/stories/create" element={<CreateStory />} />
+              <Route path="/messages" element={<Messages />} />
+              <Route path="/messages/:username" element={<Chat />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Routes>
         </Suspense>
       </ThemeProvider>

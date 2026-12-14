@@ -47,7 +47,7 @@ function Composer() {
     },
     onError: (e) => toast.error(e.message) })
   return (
-    <div className="border-b border-ink/10 p-4 dark:border-paper/15">
+    <div className="mx-2 mt-3 rounded-3xl border border-ink/5 bg-white/80 p-4 shadow-sm dark:border-paper/10 dark:bg-paper/5 sm:mx-4 sm:p-5">
       <textarea className="input" rows={3} maxLength={2000} placeholder="What's pinging?" value={text} onChange={(e) => setText(e.target.value)} />
       {files.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -66,7 +66,7 @@ function Composer() {
         </div>
       )}
       <div className="mt-2 flex items-center justify-between">
-        <label className="flex cursor-pointer items-center gap-1 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 rounded-full bg-ping/10 px-4 py-2 text-sm font-semibold text-ping hover:bg-ping/20">
           <ImagePlus size={20} />{files.length ? `${files.length} image(s)` : 'Add images'}
           <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...e.target.files].slice(0, 4))} />
         </label>

@@ -11,7 +11,7 @@ export default function Messages() {
 
   return (
     <main>
-      <div className="border-b border-ink/10 px-4 py-3 dark:border-paper/15">
+      <div className="px-5 pb-1 pt-4">
         <h1 className="text-xl font-bold">Messages</h1>
       </div>
 
@@ -30,7 +30,7 @@ export default function Messages() {
         </p>
       )}
 
-      <div className="divide-y divide-ink/10 dark:divide-paper/15">
+      <div className="space-y-2 p-2 sm:px-4">
         {conversations?.map((c) => {
           const initials = (c.full_name || c.username || '?').slice(0, 2).toUpperCase()
           const preview = c.last_content || (c.last_image_url ? 'Sent a photo' : '')
@@ -38,7 +38,7 @@ export default function Messages() {
             <Link
               key={c.other_id}
               to={`/messages/${c.username}`}
-              className="flex items-center gap-3 px-4 py-3 hover:bg-ink/5 dark:hover:bg-paper/5"
+              className="flex items-center gap-3 rounded-2xl border border-ink/5 bg-white/80 p-3 shadow-sm hover:border-ping/30 dark:border-paper/10 dark:bg-paper/5"
             >
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/20 text-sm font-bold text-ping">
                 {c.avatar_url ? (

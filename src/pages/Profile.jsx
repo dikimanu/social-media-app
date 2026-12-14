@@ -69,14 +69,14 @@ export default function Profile() {
   return (
     <main>
       {/* Cover */}
-      <div className="h-36 w-full bg-ink/10 dark:bg-paper/10 sm:h-44">
+      <div className="mx-2 mt-3 h-36 overflow-hidden rounded-3xl bg-gradient-to-r from-violet-600 to-pink-500 sm:mx-4 sm:h-52">
         {profile.cover_url && <img src={profile.cover_url} alt="" className="h-full w-full object-cover" />}
       </div>
 
       {/* Header info */}
       <div className="px-4 pb-4">
-        <div className="-mt-10 flex items-end justify-between">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-paper bg-ping/20 text-xl font-bold text-ping dark:border-ink">
+        <div className="relative -mt-10 flex items-end justify-between gap-2">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-paper bg-violet-100 shadow-lg dark:bg-violet-950 sm:h-28 sm:w-28 text-xl font-bold text-ping dark:border-ink">
             {profile.avatar_url ? (
               <img src={profile.avatar_url} alt={profile.username} className="h-full w-full object-cover" />
             ) : (
@@ -156,7 +156,7 @@ export default function Profile() {
           )}
         </div>
 
-        <div className="mt-3 flex gap-5 text-sm">
+        <div className="mt-4 flex flex-wrap justify-around gap-3 rounded-2xl border border-ink/5 bg-white/80 p-3 text-sm shadow-sm dark:border-paper/10 dark:bg-paper/5">
           <span>
             <b>{profile.posts_count}</b> <span className="opacity-60">posts</span>
           </span>
@@ -170,7 +170,7 @@ export default function Profile() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-ink/10 dark:border-paper/15" role="tablist">
+      <div className="mx-2 flex border-b border-ink/10 dark:border-paper/15 sm:mx-4" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}

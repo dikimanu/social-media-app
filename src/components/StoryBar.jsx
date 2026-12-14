@@ -16,13 +16,13 @@ export default function StoryBar() {
 
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto border-b border-ink/10 px-4 py-3 dark:border-paper/15">
+      <div className="mx-2 mt-3 flex gap-4 overflow-x-auto rounded-3xl border border-ink/5 bg-white/80 px-4 py-3 shadow-sm dark:border-paper/10 dark:bg-paper/5 sm:mx-4">
         {/* Your story */}
         <div className="flex shrink-0 flex-col items-center gap-1">
           {ownIndex !== -1 ? (
             <button
               onClick={() => setViewerIndex(ownIndex)}
-              className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-ping p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ping"
+              className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-pink-500 p-0.5 shadow-md shadow-ping/30 transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ping"
               aria-label="View your story"
             >
               <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-ping/20 text-xs font-bold text-ping">
@@ -61,7 +61,7 @@ export default function StoryBar() {
               onClick={() => setViewerIndex(idx)}
               className="flex shrink-0 flex-col items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ping"
             >
-              <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-ping p-0.5">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-pink-500 p-0.5 shadow-md shadow-ping/30 transition hover:scale-105">
                 <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-ping/20 text-xs font-bold text-ping">
                   {g.avatar_url ? (
                     <img src={g.avatar_url} alt={g.username} className="h-full w-full object-cover" />

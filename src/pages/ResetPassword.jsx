@@ -32,7 +32,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <main className="mx-auto mt-16 max-w-sm px-4">
+    <main className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-md rounded-3xl border border-ink/5 bg-white/80 p-6 shadow-xl shadow-ping/10 backdrop-blur dark:border-paper/10 dark:bg-paper/5 sm:my-16 sm:p-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Reset password</h1>
       <p className="mt-2 text-sm opacity-70">Enter a new password for your account.</p>
 

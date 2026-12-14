@@ -109,11 +109,11 @@ export default function PostCard({ post }) {
   const initials = (fullName || username || '?').slice(0, 2).toUpperCase()
 
   return (
-    <article className="border-b border-ink/10 px-4 py-4 dark:border-paper/15">
+    <article className="mx-2 mt-3 rounded-3xl border border-ink/5 bg-white/80 p-4 shadow-sm dark:border-paper/10 dark:bg-paper/5 sm:mx-4 sm:p-5">
       <div className="flex items-center gap-2.5">
         <Link
           to={`/u/${username}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/20 text-xs font-bold text-ping"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/15 text-sm font-bold text-ping ring-2 ring-ping/30"
         >
           {avatarUrl ? (
             <img src={avatarUrl} alt={username} className="h-full w-full object-cover" />
@@ -163,11 +163,11 @@ export default function PostCard({ post }) {
           </div>
         </div>
       ) : (
-        post.content && <p className="mt-1 whitespace-pre-wrap break-words">{tags(post.content)}</p>
+        post.content && <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed">{tags(post.content)}</p>
       )}
 
       {post.image_urls?.length > 0 && (
-        <div className={`mt-2 grid gap-1 overflow-hidden rounded-2xl bg-ink/5 dark:bg-paper/10 ${post.image_urls.length > 1 ? 'grid-cols-2' : ''}`}>
+        <div className={`mt-3 grid gap-1 overflow-hidden rounded-2xl bg-ink/5 dark:bg-paper/10 ${post.image_urls.length > 1 ? 'grid-cols-2' : ''}`}>
           {post.image_urls.map((u) => (
             <img
               key={u}
@@ -180,7 +180,7 @@ export default function PostCard({ post }) {
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-6 text-sm">
+      <div className="mt-3 flex items-center gap-2 border-t border-ink/5 pt-2 text-sm dark:border-paper/10 sm:gap-4 [&>a]:rounded-full [&>a]:p-2 [&>button]:rounded-full [&>button]:p-2 [&>button:hover]:bg-ping/10">
         <button
           aria-label={post.liked ? 'Unlike' : 'Like'}
           disabled={like.isPending}

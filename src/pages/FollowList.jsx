@@ -46,12 +46,12 @@ export default function FollowList({ type }) {
         </p>
       )}
 
-      <div className="divide-y divide-ink/10 dark:divide-paper/15">
+      <div className="space-y-2">
         {users?.map((u) => {
           const initials = (u.full_name || u.username || '?').slice(0, 2).toUpperCase()
           const isOwn = user?.id === u.id
           return (
-            <div key={u.id} className="flex items-center justify-between gap-3 py-3">
+            <div key={u.id} className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white/80 p-3 shadow-sm hover:border-ping/30 dark:border-paper/10 dark:bg-paper/5">
               <Link to={`/u/${u.username}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/20 text-sm font-bold text-ping">
                   {u.avatar_url ? (

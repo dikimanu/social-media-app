@@ -115,7 +115,7 @@ export default function Chat() {
   const lastOwnIdx = messages.map((m) => m.sender_id === user?.id).lastIndexOf(true)
 
   return (
-    <main className="flex h-[calc(100dvh-8rem)] flex-col md:h-[calc(100dvh-2rem)]">
+    <main className="flex h-[calc(100dvh-8.75rem)] flex-col md:h-[calc(100dvh-2rem)]">
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-ink/10 px-4 py-3 dark:border-paper/15">
         <button
@@ -164,8 +164,8 @@ export default function Chat() {
           return (
             <div key={m.id} className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
               <div
-                className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm ${
-                  isOwn ? 'bg-ping text-white' : 'bg-ink/10 dark:bg-paper/15'
+                className={`max-w-[85%] rounded-3xl px-4 py-2.5 text-sm shadow-sm sm:max-w-[75%] ${
+                  isOwn ? 'bubble-own' : 'bubble-other'
                 }`}
               >
                 {m.signed_image_url && (
@@ -204,7 +204,7 @@ export default function Chat() {
             <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </label>
           <input
-            className="input flex-1"
+            className="input min-w-0 flex-1"
             placeholder="Write a message…"
             maxLength={2000}
             value={text}

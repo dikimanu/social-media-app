@@ -34,9 +34,9 @@ export default function BlockedAccounts() {
         <p className="p-8 text-center text-sm opacity-70">You have not blocked any accounts.</p>
       )}
 
-      <div className="divide-y divide-ink/10 dark:divide-paper/15">
+      <div className="space-y-2">
         {blocked?.map((u) => (
-          <div key={u.id} className="flex items-center justify-between gap-3 py-3">
+          <div key={u.id} className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white/80 p-3 shadow-sm hover:border-ping/30 dark:border-paper/10 dark:bg-paper/5">
             <Link to={`/u/${u.username}`} className="min-w-0 flex-1">
               <p className="truncate font-semibold">{u.full_name || `@${u.username}`}</p>
               <p className="truncate text-xs opacity-60">@{u.username}</p>

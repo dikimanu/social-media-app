@@ -76,11 +76,11 @@ export default function EditProfile() {
         <h1 className="text-xl font-bold">Edit profile</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-ink/5 bg-white/80 p-4 shadow-sm dark:border-paper/10 dark:bg-paper/5 sm:p-6">
         {/* Cover */}
         <div>
           <label className="mb-1 block text-sm font-medium">Cover image</label>
-          <label className="relative flex h-32 cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-ink/10 dark:bg-paper/10">
+          <label className="relative flex h-32 sm:h-44 cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-ink/10 dark:bg-paper/10">
             {coverPreview && <img src={coverPreview} alt="" className="h-full w-full object-cover" />}
             <span className="absolute flex items-center gap-1.5 rounded-full bg-ink/60 px-3 py-1.5 text-xs font-medium text-white">
               <Camera size={14} /> Change cover

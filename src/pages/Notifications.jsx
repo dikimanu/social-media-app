@@ -64,7 +64,7 @@ export default function Notifications() {
         </p>
       )}
 
-      <div className="divide-y divide-ink/10 dark:divide-paper/15">
+      <div className="space-y-2 p-2 sm:px-4">
         {items?.map((n) => {
           const actor = n.actor
           const initials = (actor?.full_name || actor?.username || '?').slice(0, 2).toUpperCase()
@@ -75,8 +75,8 @@ export default function Notifications() {
               onClick={() => {
                 if (!n.read) markOne.mutate(n.id)
               }}
-              className={`flex items-center gap-3 px-4 py-3 transition hover:bg-ink/5 dark:hover:bg-paper/5 ${
-                !n.read ? 'bg-ping/5' : ''
+              className={`flex items-center gap-3 rounded-2xl border border-ink/5 bg-white/80 p-3 shadow-sm hover:border-ping/30 dark:border-paper/10 dark:bg-paper/5 ${
+                !n.read ? 'ring-2 ring-ping/40' : ''
               }`}
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ping/20 text-xs font-bold text-ping">
